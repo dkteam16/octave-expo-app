@@ -20,7 +20,11 @@ import {
   BACKEND_API_URL,
   isAllowedUrl,
 } from "./src/constants/config";
-import { getDeviceId } from "./src/utils/deviceId";
+import {
+  getDeviceId,
+  hasClaimedCouponSync,
+  markCouponClaimed,
+} from "./src/utils/deviceId";
 import { WebPreviewSite, OfflineScreen, CouponScreen } from "./src/components";
 import { styles } from "./src/styles/styles";
 
@@ -137,11 +141,13 @@ function NativeApp() {
   const [hasError, setHasError] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const [showCoupon, setShowCoupon] = useState(true);
+  const initialClaimed = hasClaimedCouponSync();
+  const [showCoupon, setShowCoupon] = useState(!initialClaimed);
   const [couponStep, setCouponStep] = useState("select");
-  const [deviceChecking, setDeviceChecking] = useState(true);
+  const [deviceChecking, setDeviceChecking] = useState(!initialClaimed);
 
   const handleCouponComplete = useCallback((code) => {
+    markCouponClaimed();
     setShowCoupon(false);
     if (code && webviewRef.current) {
       const discountUrl = `${SITE_URL}discount/${encodeURIComponent(code)}?redirect=/`;
@@ -152,6 +158,10 @@ function NativeApp() {
   }, []);
 
   useEffect(() => {
+    if (hasClaimedCouponSync()) {
+      return;
+    }
+
     let cancelled = false;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -172,6 +182,7 @@ function NativeApp() {
           response.ok && json?.success === true && json?.data != null;
 
         if (deviceFound) {
+          markCouponClaimed();
           setShowCoupon(false);
         }
       } catch (err) {
@@ -356,7 +367,11 @@ function NativeApp() {
         <StatusBar
           style={showCoupon && couponStep === "select" ? "light" : "dark"}
           backgroundColor={
-            showCoupon && couponStep === "select" ? "#1c1714" : "#ffffff"
+            showCoupon
+              ? couponStep === "select"
+                ? "#2e231c"
+                : "#fbf8f5"
+              : "#ffffff"
           }
         />
 
@@ -446,7 +461,7 @@ function NativeApp() {
               {
                 zIndex: 20,
                 backgroundColor:
-                  couponStep === "select" ? "#1c1714" : "#ffffff",
+                  couponStep === "select" ? "#2e231c" : "#fbf8f5",
               },
             ]}
           >

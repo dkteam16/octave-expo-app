@@ -2,6 +2,33 @@ import { Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
 
 let inMemoryDeviceId = null;
+let inMemoryCouponClaimed = null;
+
+export function hasClaimedCouponSync() {
+  if (inMemoryCouponClaimed !== null) return inMemoryCouponClaimed;
+
+  try {
+    const file = new File(Paths.document, "octave_coupon_claimed.txt");
+    inMemoryCouponClaimed = Boolean(file.exists);
+    return inMemoryCouponClaimed;
+  } catch {
+    return Boolean(inMemoryCouponClaimed);
+  }
+}
+
+export async function hasClaimedCoupon() {
+  return hasClaimedCouponSync();
+}
+
+export function markCouponClaimed() {
+  inMemoryCouponClaimed = true;
+  try {
+    const file = new File(Paths.document, "octave_coupon_claimed.txt");
+    file.write("true");
+  } catch {
+    // Fallback to in-memory flag if filesystem access is unavailable
+  }
+}
 
 export async function getDeviceId() {
   if (inMemoryDeviceId) return inMemoryDeviceId;

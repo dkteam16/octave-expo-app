@@ -10,10 +10,12 @@ import {
   ActivityIndicator,
   BackHandler,
   Platform,
+  StatusBar as RNStatusBar,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BACKEND_API_URL } from "../constants/config";
-import { getDeviceId } from "../utils/deviceId";
+import { getDeviceId, markCouponClaimed } from "../utils/deviceId";
 import { styles } from "../styles/styles";
 
 const heroImage = require("../../assets/coupon-hero-new.jpg");
@@ -143,7 +145,7 @@ function CopyIcon() {
           borderWidth: 1.6,
           borderColor: "#111111",
           borderRadius: 2.5,
-          backgroundColor: "#fff9f4",
+          backgroundColor: "#fcf0e6",
         }}
       />
       <View
@@ -156,7 +158,66 @@ function CopyIcon() {
           borderWidth: 1.6,
           borderColor: "#111111",
           borderRadius: 2.5,
-          backgroundColor: "#fff9f4",
+          backgroundColor: "#fcf0e6",
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Brand wordmark with superscript ® matching the Octave header.
+ */
+function OctaveLogo({ dark = false }) {
+  return (
+    <View style={styles.couponBrandRow}>
+      <Text style={dark ? styles.couponBrandTextDark : styles.couponBrandTextWhite}>
+        OCTAVE
+      </Text>
+      <Text style={dark ? styles.couponBrandRegDark : styles.couponBrandRegWhite}>
+        ®
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Smooth gradient overlay fading the hero photo seamlessly into the warm dark base (#2e231c)
+ * with no visible horizontal band edges.
+ */
+function HeroGradientOverlay() {
+  const steps = 40;
+  const startPct = 30;
+  const endPct = 62;
+  const stepSize = (endPct - startPct) / steps;
+
+  return (
+    <View style={styles.couponHeroOverlay} pointerEvents="none">
+      {Array.from({ length: steps }, (_, i) => {
+        const t = (i + 1) / steps;
+        const alpha = t * t * (3 - 2 * t);
+        return (
+          <View
+            key={i}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: `${startPct + i * stepSize}%`,
+              height: `${stepSize + 0.4}%`,
+              backgroundColor: `rgba(46, 35, 28, ${alpha.toFixed(3)})`,
+            }}
+          />
+        );
+      })}
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: `${endPct}%`,
+          bottom: 0,
+          backgroundColor: "#2e231c",
         }}
       />
     </View>
@@ -234,7 +295,7 @@ function BarcodeGraphic() {
           key={idx}
           style={{
             width,
-            height: 70,
+            height: 76,
             backgroundColor: idx % 2 === 0 ? "#111111" : "#ffffff",
           }}
         />
@@ -250,6 +311,11 @@ function BarcodeGraphic() {
  * 3. "offline" - In-store offer ready with storefront illustration, barcode, and store code
  */
 export function CouponScreen({ onComplete, onStepChange }) {
+  const insets = useSafeAreaInsets();
+  const androidTopOffset =
+    Platform.OS === "android" && insets.top === 0
+      ? RNStatusBar.currentHeight || 28
+      : 0;
   const [step, setStep] = useState("select"); // "select" | "online" | "offline"
   const [copied, setCopied] = useState(false);
   const [storeCode, setStoreCode] = useState(null);
@@ -291,6 +357,9 @@ export function CouponScreen({ onComplete, onStepChange }) {
 
   const handleCopyCode = (code = ONLINE_CODE) => {
     if (!code) return;
+    if (code === ONLINE_CODE) {
+      markCouponClaimed();
+    }
     try {
       Clipboard.setString(code);
       setCopied(true);
@@ -385,12 +454,17 @@ export function CouponScreen({ onComplete, onStepChange }) {
       <View style={styles.couponSelectContainer}>
         {/* Hero couple image background */}
         <Image source={heroImage} style={styles.couponHeroImage} />
-        <View style={styles.couponHeroOverlay} />
+        <HeroGradientOverlay />
 
-        <View style={styles.couponSelectContent}>
+        <View
+          style={[
+            styles.couponSelectContent,
+            { paddingTop: 14 + androidTopOffset },
+          ]}
+        >
           {/* Header: OCTAVE logo */}
           <View style={styles.couponBrandHeader}>
-            <Text style={styles.couponBrandTextWhite}>OCTAVE®</Text>
+            <OctaveLogo />
           </View>
 
           {/* Welcome Text & Ticket */}
@@ -429,7 +503,7 @@ export function CouponScreen({ onComplete, onStepChange }) {
               style={styles.optionCard}
               onPress={() => handleStepChange("online")}
             >
-              <View style={styles.optionIconCircle}>
+              <View style={styles.optionIconBox}>
                 <CartIcon />
               </View>
               <View style={styles.optionTextCol}>
@@ -450,7 +524,7 @@ export function CouponScreen({ onComplete, onStepChange }) {
               onPress={handleSelectOffline}
               disabled={loadingStoreCode}
             >
-              <View style={styles.optionIconCircle}>
+              <View style={styles.optionIconBox}>
                 {loadingStoreCode ? (
                   <ActivityIndicator size="small" color="#111111" />
                 ) : (
@@ -482,7 +556,12 @@ export function CouponScreen({ onComplete, onStepChange }) {
   // ----------------------------------------------------
   if (step === "online") {
     return (
-      <View style={styles.detailContainer}>
+      <View
+        style={[
+          styles.detailContainer,
+          { paddingTop: 50 + androidTopOffset },
+        ]}
+      >
         {/* Top Header Bar with Back Button */}
         <View style={styles.detailHeaderBar}>
           <Pressable
@@ -492,7 +571,7 @@ export function CouponScreen({ onComplete, onStepChange }) {
           >
             <Text style={styles.detailBackButtonText}>‹</Text>
           </Pressable>
-          <Text style={styles.couponBrandTextDark}>OCTAVE®</Text>
+          <OctaveLogo dark />
         </View>
 
         <ScrollView
@@ -563,7 +642,12 @@ export function CouponScreen({ onComplete, onStepChange }) {
   // Screen 3: In-Store Offer Ready
   // ----------------------------------------------------
   return (
-    <View style={styles.detailContainer}>
+    <View
+      style={[
+        styles.detailContainer,
+        { paddingTop: 50 + androidTopOffset },
+      ]}
+    >
       {/* Top Header Bar with Back Button */}
       <View style={styles.detailHeaderBar}>
         <Pressable
@@ -573,7 +657,7 @@ export function CouponScreen({ onComplete, onStepChange }) {
         >
           <Text style={styles.detailBackButtonText}>‹</Text>
         </Pressable>
-        <Text style={styles.couponBrandTextDark}>OCTAVE®</Text>
+        <OctaveLogo dark />
       </View>
 
       <ScrollView
@@ -598,19 +682,21 @@ export function CouponScreen({ onComplete, onStepChange }) {
           bill.
         </Text>
 
-        {/* Barcode Card - Tap to copy code same as online */}
+        {/* Barcode Card - Tap to copy code */}
         <Pressable
           style={styles.barcodeCard}
           onPress={() => handleCopyCode(storeCode)}
         >
           <BarcodeGraphic />
           <View style={styles.barcodeCodeRow}>
-            <Text style={styles.barcodeNumber}>
+            <Text
+              style={styles.barcodeNumber}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.55}
+            >
               {storeCode || "Generating code..."}
             </Text>
-            <View style={styles.barcodeCopyIcon}>
-              <CopyIcon />
-            </View>
           </View>
         </Pressable>
 
@@ -624,13 +710,6 @@ export function CouponScreen({ onComplete, onStepChange }) {
         <Text style={styles.storePresentText}>
           Present this code at any Octave store.
         </Text>
-
-        {/* CTA: Copy Code & Shop Now (Same as online) */}
-        <Pressable style={styles.ctaButton} onPress={handleContinueApp}>
-          <Text style={styles.ctaButtonText}>
-            Copy Code & Shop Now →
-          </Text>
-        </Pressable>
 
         {/* Divider */}
         <View style={styles.divider} />
@@ -647,6 +726,11 @@ export function CouponScreen({ onComplete, onStepChange }) {
           • Valid only at Octave retail stores.
         </Text>
         <Text style={styles.offerBullet}>• Valid for a limited time.</Text>
+
+        {/* Subtle dismiss action so users can continue into the store app */}
+        <Pressable style={styles.continueLinkButton} onPress={handleContinueApp}>
+          <Text style={styles.continueLinkText}>Continue to App →</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
