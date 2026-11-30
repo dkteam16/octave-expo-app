@@ -1,12 +1,30 @@
 import { Platform } from "react-native";
+import { File, Paths } from "expo-file-system";
 
 let inMemoryDeviceId = null;
 
 export async function getDeviceId() {
   if (inMemoryDeviceId) return inMemoryDeviceId;
 
-  // Generates persistent pseudo-unique ID for testing/production
-  inMemoryDeviceId =
-    "octave_" + Platform.OS + "_" + Math.random().toString(36).substring(2, 12);
-  return inMemoryDeviceId;
+  try {
+    const file = new File(Paths.document, "octave_device_id.txt");
+    if (file.exists) {
+      const stored = (await file.text()).trim();
+      if (stored) {
+        inMemoryDeviceId = stored;
+        return inMemoryDeviceId;
+      }
+    }
+
+    const generated =
+      "octave_" + Platform.OS + "_" + Math.random().toString(36).substring(2, 12);
+    file.write(generated);
+    inMemoryDeviceId = generated;
+    return inMemoryDeviceId;
+  } catch {
+    // Fallback to in-memory ID if filesystem access is unavailable
+    inMemoryDeviceId =
+      "octave_" + Platform.OS + "_" + Math.random().toString(36).substring(2, 12);
+    return inMemoryDeviceId;
+  }
 }

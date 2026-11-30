@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  BackHandler,
+  Platform,
 } from "react-native";
 
 import { BACKEND_API_URL } from "../constants/config";
@@ -253,22 +255,39 @@ export function CouponScreen({ onComplete, onStepChange }) {
   const [storeCode, setStoreCode] = useState(null);
   const [loadingStoreCode, setLoadingStoreCode] = useState(false);
   const copyTimeoutRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const abortControllerRef = useRef(null);
 
   const ONLINE_CODE = "APPFIRST300";
 
-  const handleStepChange = (newStep) => {
-    setStep(newStep);
-    setCopied(false);
-    if (onStepChange) {
-      onStepChange(newStep);
-    }
-  };
+  const handleStepChange = useCallback(
+    (newStep) => {
+      setStep(newStep);
+      setCopied(false);
+      if (onStepChange) {
+        onStepChange(newStep);
+      }
+    },
+    [onStepChange]
+  );
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== "android" || step === "select") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      handleStepChange("select");
+      return true;
+    });
+    return () => sub.remove();
+  }, [step, handleStepChange]);
 
   const handleCopyCode = (code = ONLINE_CODE) => {
     if (!code) return;
@@ -288,6 +307,13 @@ export function CouponScreen({ onComplete, onStepChange }) {
       return;
     }
 
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
     setLoadingStoreCode(true);
     try {
       const deviceId = await getDeviceId();
@@ -295,10 +321,13 @@ export function CouponScreen({ onComplete, onStepChange }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ deviceId }),
+        signal: controller.signal,
       });
 
-      const json = await response.json();
-      if (json.success && json.data?.coupon) {
+      const json = await response.json().catch(() => null);
+      if (!isMountedRef.current) return;
+
+      if (response.ok && json?.success && json.data?.coupon) {
         setStoreCode(json.data.coupon.coupon_code);
 
         if (json.data.replaced) {
@@ -311,16 +340,20 @@ export function CouponScreen({ onComplete, onStepChange }) {
       } else {
         Alert.alert(
           "Notice",
-          json.message || "No store coupons are currently available."
+          json?.message || "No store coupons are currently available."
         );
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       Alert.alert(
         "Connection Error",
         "Could not reach coupon service. Please try again."
       );
     } finally {
-      setLoadingStoreCode(false);
+      clearTimeout(timeoutId);
+      if (isMountedRef.current) {
+        setLoadingStoreCode(false);
+      }
     }
   };
 
