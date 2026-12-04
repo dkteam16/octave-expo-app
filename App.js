@@ -15,8 +15,17 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import NetInfo from "@react-native-community/netinfo";
 import * as SplashScreen from "expo-splash-screen";
 
-import { SITE_URL, isAllowedUrl } from "./src/constants/config";
-import { WebPreviewSite, OfflineScreen } from "./src/components";
+import {
+  SITE_URL,
+  BACKEND_API_URL,
+  isAllowedUrl,
+} from "./src/constants/config";
+import {
+  getDeviceId,
+  hasClaimedCouponSync,
+  markCouponClaimed,
+} from "./src/utils/deviceId";
+import { WebPreviewSite, OfflineScreen, CouponScreen } from "./src/components";
 import { styles } from "./src/styles/styles";
 
 // Runs once per page, only touches videos it hasn't processed yet, and only
@@ -132,6 +141,72 @@ function NativeApp() {
   const [hasError, setHasError] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const initialClaimed = hasClaimedCouponSync();
+  const [showCoupon, setShowCoupon] = useState(!initialClaimed);
+  const [couponStep, setCouponStep] = useState("select");
+  const [deviceChecking, setDeviceChecking] = useState(!initialClaimed);
+
+  const handleCouponComplete = useCallback((code) => {
+    markCouponClaimed();
+    setShowCoupon(false);
+    if (code && webviewRef.current) {
+      const discountUrl = `${SITE_URL}discount/${encodeURIComponent(code)}?redirect=/`;
+      webviewRef.current.injectJavaScript(
+        `window.location.href = ${JSON.stringify(discountUrl)}; true;`,
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (hasClaimedCouponSync()) {
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
+
+    const checkDevice = async () => {
+      try {
+        const deviceId = await getDeviceId();
+        const response = await fetch(
+          `${BACKEND_API_URL}/user-devices/device/${encodeURIComponent(deviceId)}`,
+          { signal: controller.signal },
+        );
+        const json = await response.json();
+
+        if (cancelled) return;
+
+        // Device found when success is true and data exists
+        const deviceFound =
+          response.ok && json?.success === true && json?.data != null;
+
+        if (deviceFound) {
+          markCouponClaimed();
+          setShowCoupon(false);
+        }
+      } catch (err) {
+        // On network/API/timeout error, default to showing the coupon screen (fail-safe)
+        if (!cancelled) {
+          setShowCoupon(true);
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (!cancelled) {
+          setDeviceChecking(false);
+        }
+      }
+    };
+
+    checkDevice();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, []);
+
   // Driven with the native driver and never stored in React state,
   // so page-load progress causes zero re-renders.
   const { width } = useWindowDimensions();
@@ -144,10 +219,18 @@ function NativeApp() {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
 
+  useEffect(() => {
+    // Ensure splash screen is hidden on launch so CouponScreen or OfflineScreen is visible
+    hideSplash();
+  }, [hideSplash]);
+
   // Android hardware back button
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (showCoupon) {
+        return false;
+      }
       if (canGoBack && webviewRef.current) {
         webviewRef.current.goBack();
         return true;
@@ -155,7 +238,7 @@ function NativeApp() {
       return false;
     });
     return () => sub.remove();
-  }, [canGoBack]);
+  }, [canGoBack, showCoupon]);
 
   // Connectivity
   useEffect(() => {
@@ -194,7 +277,7 @@ function NativeApp() {
         useNativeDriver: true,
       }).start();
     },
-    [progress]
+    [progress],
   );
 
   const onLoadEnd = useCallback(() => {
@@ -224,6 +307,21 @@ function NativeApp() {
     setLoading(false);
     hideSplash();
   }, [hideSplash]);
+
+  const onHttpError = useCallback(
+    ({ nativeEvent }) => {
+      // Only treat 5xx responses on the main storefront as a load failure;
+      // ignore sub-resource 404s (images, analytics, etc.).
+      if (
+        nativeEvent?.statusCode >= 500 &&
+        typeof nativeEvent?.url === "string" &&
+        nativeEvent.url.startsWith(SITE_URL)
+      ) {
+        onError();
+      }
+    },
+    [onError],
+  );
 
   const onNavigationStateChange = useCallback((navState) => {
     setCanGoBack(navState.canGoBack);
@@ -259,8 +357,23 @@ function NativeApp() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
-        <StatusBar style="dark" backgroundColor="#ffffff" />
+      <SafeAreaView
+        style={[
+          styles.safeArea,
+          showCoupon && couponStep === "select" && styles.couponDarkSafeArea,
+        ]}
+        edges={["top", "bottom"]}
+      >
+        <StatusBar
+          style={showCoupon && couponStep === "select" ? "light" : "dark"}
+          backgroundColor={
+            showCoupon
+              ? couponStep === "select"
+                ? "#2e231c"
+                : "#fbf8f5"
+              : "#ffffff"
+          }
+        />
 
         <View pointerEvents="none" style={progressStyles.track}>
           <Animated.View
@@ -291,7 +404,7 @@ function NativeApp() {
           onLoadProgress={onLoadProgress}
           onLoadEnd={onLoadEnd}
           onError={onError}
-          onHttpError={onError}
+          onHttpError={onHttpError}
           onNavigationStateChange={onNavigationStateChange}
           onShouldStartLoadWithRequest={handleShouldStartLoad}
           injectedJavaScriptBeforeContentLoaded={INJECTED_VIDEO_FIX}
@@ -320,7 +433,7 @@ function NativeApp() {
             : {})}
         />
 
-        {loading && !showOffline && (
+        {loading && !showOffline && !showCoupon && (
           <View
             style={[StyleSheet.absoluteFill, styles.loaderOverlay]}
             pointerEvents="none"
@@ -329,8 +442,43 @@ function NativeApp() {
           </View>
         )}
 
+        {deviceChecking && !showOffline && (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              styles.loaderOverlay,
+              { zIndex: 25 },
+            ]}
+          >
+            <ActivityIndicator size="large" color="#111111" />
+          </View>
+        )}
+
+        {showCoupon && !deviceChecking && !showOffline && (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                zIndex: 20,
+                backgroundColor:
+                  couponStep === "select" ? "#2e231c" : "#fbf8f5",
+              },
+            ]}
+          >
+            <CouponScreen
+              onComplete={handleCouponComplete}
+              onStepChange={setCouponStep}
+            />
+          </View>
+        )}
+
         {showOffline && (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: "#ffffff" }]}>
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { zIndex: 30, backgroundColor: "#ffffff" },
+            ]}
+          >
             <OfflineScreen onRetry={handleRetry} />
           </View>
         )}
