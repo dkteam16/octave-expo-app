@@ -370,6 +370,31 @@ export function CouponScreen({ onComplete, onStepChange }) {
     }
   };
 
+  const handleSelectOnline = () => {
+    // Transition immediately for snappy UX, and persist deviceId on the backend
+    // in the background (best-effort / fail-safe).
+    handleStepChange("online");
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
+
+    getDeviceId()
+      .then((deviceId) =>
+        fetch(`${BACKEND_API_URL}/coupons/claim-online`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId }),
+          signal: controller.signal,
+        })
+      )
+      .catch(() => {
+        // Ignore backend errors; the online code remains usable.
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
+      });
+  };
+
   const handleSelectOffline = async () => {
     if (storeCode) {
       handleStepChange("offline");
@@ -501,7 +526,7 @@ export function CouponScreen({ onComplete, onStepChange }) {
             {/* Card 1: Use Online */}
             <Pressable
               style={styles.optionCard}
-              onPress={() => handleStepChange("online")}
+              onPress={handleSelectOnline}
             >
               <View style={styles.optionIconBox}>
                 <CartIcon />

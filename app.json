@@ -2,7 +2,7 @@
   "expo": {
     "name": "Octave Mettle",
     "slug": "octave-mettle",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -19,7 +19,7 @@
       "icon": "./assets/icon-ios.png",
       "supportsTablet": true,
       "bundleIdentifier": "com.octavemettle.app",
-      "buildNumber": "1.0.3",
+      "buildNumber": "1.0.4",
       "infoPlist": {
         "NSCameraUsageDescription": "Octave Mettle uses your camera for product try-on and barcode scanning features.",
         "NSPhotoLibraryUsageDescription": "Octave Mettle needs access to your photos to let you upload images.",
@@ -43,7 +43,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-          [
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
@@ -64,7 +64,8 @@
       "expo-asset",
       "./plugins/withFmtFix",
       "./plugins/withExpoJsiSlotFix",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-secure-store"
     ],
     "extra": {
       "eas": {
