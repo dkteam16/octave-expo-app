@@ -722,4 +722,188 @@ export const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 10,
   },
+
+  // ----------------------------------------------------
+  // Store Locator Screen
+  // ----------------------------------------------------
+  storeLocatorContainer: {
+    flex: 1,
+    backgroundColor: "#ffffff",
+  },
+  storeLocatorHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 56,
+    paddingBottom: 10,
+    marginBottom: 18,
+  },
+  storeLocatorBackButton: {
+    padding: 8,
+  },
+  storeLocatorBackButtonText: {
+    fontSize: 26,
+    fontWeight: "400",
+    color: "#111111",
+  },
+  storeLocatorLogoWrapper: {
+    flex: 1,
+    alignItems: "center",
+  },
+  storeLocatorLogo: {
+    fontSize: 20,
+    fontWeight: "600",
+    color: "#111111",
+    letterSpacing: 2,
+  },
+  storeLocatorDoneButton: {
+    padding: 8,
+    alignItems: "flex-end",
+  },
+  storeLocatorDoneText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#111111",
+  },
+  storeLocatorSearchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#f3f3f3",
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginHorizontal: 16,
+    marginBottom: 22,
+  },
+  storeLocatorSearchIcon: {
+    fontSize: 18,
+    marginRight: 10,
+  },
+  storeLocatorSearchPlaceholder: {
+    fontSize: 15,
+    color: "#888888",
+    flex: 1,
+  },
+  storeLocatorList: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+  storeLocatorItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e8e2dc",
+  },
+  storeLocatorItemTextCol: {
+    flex: 1,
+  },
+  storeLocatorItemName: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#111111",
+    marginBottom: 2,
+  },
+  storeLocatorItemAddress: {
+    fontSize: 13,
+    color: "#444444",
+    lineHeight: 19,
+  },
+  storeLocatorItemMarker: {
+    width: 16,
+    height: 16,
+    backgroundColor: "#e8e2dc",
+    borderRadius: 3,
+    marginLeft: 10,
+  },
+
+  // "*On Selected Stores Only" link (coupon offline screen)
+  storeSelectedStoresRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 8,
+  },
+  storeSelectedStoresText: {
+    fontSize: 13,
+    color: "#d32f2f",
+    textDecorationLine: "underline",
+    textDecorationStyle: "dotted",
+  },
+  storeSelectedStoresArrow: {
+    fontSize: 20,
+    color: "#d32f2f",
+    marginLeft: 6,
+  },
+
+  // ----------------------------------------------------
+  // Store Locator Screen (search / list additions)
+  // ----------------------------------------------------
+  storeLocatorSearchInput: {
+    fontSize: 15,
+    color: "#111111",
+    flex: 1,
+    paddingVertical: 2,
+  },
+  storeLocatorCountContainer: {
+    paddingHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 10,
+  },
+  storeLocatorCountText: {
+    fontSize: 13,
+    color: "#666666",
+    fontWeight: "600",
+  },
+  storeLocatorEmpty: {
+    alignItems: "center",
+    paddingVertical: 60,
+    paddingHorizontal: 32,
+  },
+  storeLocatorEmptyText: {
+    fontSize: 15,
+    color: "#666666",
+    textAlign: "center",
+  },
+  storeLocatorItemMeta: {
+    fontSize: 12,
+    color: "#888888",
+    marginTop: 1,
+  },
+
+  // ----------------------------------------------------
+  // Store Locator Pagination
+  // ----------------------------------------------------
+  storeLocatorPaginationContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#e8e2dc",
+  },
+  storeLocatorPaginationButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 6,
+    backgroundColor: "#f3f3f3",
+  },
+  storeLocatorPaginationButtonDisabled: {
+    backgroundColor: "#e8e2dc",
+  },
+  storeLocatorPaginationText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#111111",
+  },
+  storeLocatorPaginationTextDisabled: {
+    color: "#999999",
+  },
+  storeLocatorPaginationPageText: {
+    fontSize: 14,
+    color: "#666666",
+    fontWeight: "600",
+  },
 });

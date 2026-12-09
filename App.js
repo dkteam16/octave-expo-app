@@ -25,7 +25,7 @@ import {
   hasClaimedCouponSync,
   markCouponClaimed,
 } from "./src/utils/deviceId";
-import { WebPreviewSite, OfflineScreen, CouponScreen } from "./src/components";
+import { WebPreviewSite, OfflineScreen, CouponScreen, StoreLocatorScreen } from "./src/components";
 import { styles } from "./src/styles/styles";
 
 // Runs once per page, only touches videos it hasn't processed yet, and only
@@ -145,6 +145,7 @@ function NativeApp() {
   const [showCoupon, setShowCoupon] = useState(!initialClaimed);
   const [couponStep, setCouponStep] = useState("select");
   const [deviceChecking, setDeviceChecking] = useState(!initialClaimed);
+  const [showStoreLocator, setShowStoreLocator] = useState(false);
 
   const handleCouponComplete = useCallback((code) => {
     markCouponClaimed();
@@ -155,6 +156,14 @@ function NativeApp() {
         `window.location.href = ${JSON.stringify(discountUrl)}; true;`,
       );
     }
+  }, []);
+
+  const handleStoreLocatorOpen = useCallback(() => {
+    setShowStoreLocator(true);
+  }, []);
+
+  const handleStoreLocatorClose = useCallback(() => {
+    setShowStoreLocator(false);
   }, []);
 
   useEffect(() => {
@@ -468,7 +477,19 @@ function NativeApp() {
             <CouponScreen
               onComplete={handleCouponComplete}
               onStepChange={setCouponStep}
+              onStoreLocator={handleStoreLocatorOpen}
             />
+          </View>
+        )}
+
+        {showStoreLocator && (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { zIndex: 25, backgroundColor: "#ffffff" },
+            ]}
+          >
+            <StoreLocatorScreen onClose={handleStoreLocatorClose} />
           </View>
         )}
 

@@ -8,7 +8,6 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
-  BackHandler,
   Platform,
   StatusBar as RNStatusBar,
 } from "react-native";
@@ -310,7 +309,7 @@ function BarcodeGraphic() {
  * 2. "online" - Online offer ready with shopping bag illustration, APPFIRST300 code, and Shop Now CTA
  * 3. "offline" - In-store offer ready with storefront illustration, barcode, and store code
  */
-export function CouponScreen({ onComplete, onStepChange }) {
+export function CouponScreen({ onComplete, onStepChange, onStoreLocator }) {
   const insets = useSafeAreaInsets();
   const androidTopOffset =
     Platform.OS === "android" && insets.top === 0
@@ -346,6 +345,9 @@ export function CouponScreen({ onComplete, onStepChange }) {
     };
   }, []);
 
+  // Disabled: prevent users from going back to the coupon selection screen
+  // after they have chosen an online or offline option.
+  /*
   useEffect(() => {
     if (Platform.OS !== "android" || step === "select") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -354,6 +356,7 @@ export function CouponScreen({ onComplete, onStepChange }) {
     });
     return () => sub.remove();
   }, [step, handleStepChange]);
+  */
 
   const handleCopyCode = (code = ONLINE_CODE) => {
     if (!code) return;
@@ -589,13 +592,13 @@ export function CouponScreen({ onComplete, onStepChange }) {
       >
         {/* Top Header Bar with Back Button */}
         <View style={styles.detailHeaderBar}>
-          <Pressable
+          {/* <Pressable
             style={styles.detailBackButton}
             onPress={() => handleStepChange("select")}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Text style={styles.detailBackButtonText}>‹</Text>
-          </Pressable>
+          </Pressable> */}
           <OctaveLogo dark />
         </View>
 
@@ -675,13 +678,13 @@ export function CouponScreen({ onComplete, onStepChange }) {
     >
       {/* Top Header Bar with Back Button */}
       <View style={styles.detailHeaderBar}>
-        <Pressable
+        {/* <Pressable
           style={styles.detailBackButton}
           onPress={() => handleStepChange("select")}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Text style={styles.detailBackButtonText}>‹</Text>
-        </Pressable>
+        </Pressable> */}
         <OctaveLogo dark />
       </View>
 
@@ -735,6 +738,19 @@ export function CouponScreen({ onComplete, onStepChange }) {
         <Text style={styles.storePresentText}>
           Present this code at any Octave store.
         </Text>
+
+        {/* On Selected Stores Only - opens the store locator */}
+        {onStoreLocator && (
+          <Pressable
+            style={styles.storeSelectedStoresRow}
+            onPress={onStoreLocator}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.storeSelectedStoresText}>
+              *On Selected Stores Only
+            </Text>
+          </Pressable>
+        )}
 
         {/* Divider */}
         <View style={styles.divider} />
