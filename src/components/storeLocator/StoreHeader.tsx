@@ -1,8 +1,9 @@
 import { View, Text, Pressable } from "react-native";
 import { storeLocatorStyles } from "../../styles";
+import { OctaveLogo } from "../coupon/OctaveLogo";
 
 /**
- * Store locator header: Back | OCTAVE | Done.
+ * Store locator header: Back | OCTAVE® | Done.
  */
 export function StoreHeader({ onClose }: { onClose: () => void }) {
   return (
@@ -12,12 +13,16 @@ export function StoreHeader({ onClose }: { onClose: () => void }) {
         onPress={onClose}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       >
-        <Text style={storeLocatorStyles.backButtonText}>‹</Text>
+        <Text style={storeLocatorStyles.backButtonText}>{"<"}</Text>
       </Pressable>
-      <View style={storeLocatorStyles.logoWrapper}>
-        <Text style={storeLocatorStyles.logo}>OCTAVE®</Text>
+      <View style={storeLocatorStyles.logoWrapper} pointerEvents="none">
+        <OctaveLogo dark />
       </View>
-      <Pressable style={storeLocatorStyles.doneButton} onPress={onClose}>
+      <Pressable
+        style={storeLocatorStyles.doneButton}
+        onPress={onClose}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
         <Text style={storeLocatorStyles.doneText}>Done</Text>
       </Pressable>
     </View>

@@ -7,3 +7,8 @@ export {
   type DeviceCheckResponse,
   type OfflineClaimResponse,
 } from "./couponService";
+export {
+  fetchStoreLocations,
+  type StoreLocationsResponse,
+  type StoreLocationsParams,
+} from "./storeService";

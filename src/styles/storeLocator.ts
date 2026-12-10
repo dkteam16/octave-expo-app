@@ -12,6 +12,8 @@ export const storeLocatorStyles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    position: "relative",
     paddingHorizontal: 16,
     paddingTop: 56,
     paddingBottom: 10,
@@ -19,15 +21,21 @@ export const storeLocatorStyles = StyleSheet.create({
   },
   backButton: {
     padding: 8,
+    zIndex: 1,
   },
   backButtonText: {
-    fontSize: 26,
-    fontWeight: typography.weightRegular,
+    fontSize: 22,
+    fontWeight: typography.weightMedium,
     color: colors.textPrimary,
   },
   logoWrapper: {
-    flex: 1,
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 56,
+    bottom: 10,
     alignItems: "center",
+    justifyContent: "center",
   },
   logo: {
     fontSize: typography.xxl,
@@ -38,11 +46,14 @@ export const storeLocatorStyles = StyleSheet.create({
   doneButton: {
     padding: 8,
     alignItems: "flex-end",
+    zIndex: 1,
   },
   doneText: {
     fontSize: typography.lg,
     fontWeight: typography.weightSemibold,
     color: colors.textPrimary,
+    textDecorationLine: "underline",
+    textDecorationStyle: "dotted",
   },
   searchContainer: {
     flexDirection: "row",
@@ -77,7 +88,7 @@ export const storeLocatorStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
@@ -85,14 +96,14 @@ export const storeLocatorStyles = StyleSheet.create({
     flex: 1,
   },
   itemName: {
-    fontSize: typography.xxl,
+    fontSize: typography.xl,
     fontWeight: typography.weightBold,
     color: colors.textPrimary,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   itemAddress: {
     fontSize: typography.md,
-    color: "#444444",
+    color: "#333333",
     lineHeight: typography.lineHeightMd,
   },
   itemMarker: {
