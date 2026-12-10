@@ -1,5 +1,18 @@
 // Auto-generated from store list.xlsx (212 stores)
-export const STORES = [
+
+export interface Store {
+  srNo: number;
+  id: string | number;
+  name: string;
+  code: string | number;
+  address: string;
+  city: string;
+  state: string;
+  pin: number | string;
+  model: string;
+}
+
+export const STORES: Store[] = [
   {
     "srNo": 1,
     "id": "8E",

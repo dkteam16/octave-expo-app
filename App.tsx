@@ -11,6 +11,10 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
+import type {
+  WebViewNavigation,
+  ShouldStartLoadRequest,
+} from "react-native-webview/lib/WebViewTypes";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import NetInfo from "@react-native-community/netinfo";
 import * as SplashScreen from "expo-splash-screen";
@@ -25,8 +29,13 @@ import {
   hasClaimedCouponSync,
   markCouponClaimed,
 } from "./src/utils/deviceId";
-import { WebPreviewSite, OfflineScreen, CouponScreen, StoreLocatorScreen } from "./src/components";
-import { styles } from "./src/styles/styles";
+import {
+  WebPreviewSite,
+  OfflineScreen,
+  CouponScreen,
+  StoreLocatorScreen,
+} from "./src/components";
+import { coreStyles, couponStyles } from "./src/styles";
 
 // Runs once per page, only touches videos it hasn't processed yet, and only
 // reacts when a <video> is actually added (no work on every DOM mutation).
@@ -132,7 +141,7 @@ export default function App() {
 }
 
 function NativeApp() {
-  const webviewRef = useRef(null);
+  const webviewRef = useRef<WebView | null>(null);
   const splashHiddenRef = useRef(false);
   const hasErrorRef = useRef(false);
 
@@ -143,20 +152,25 @@ function NativeApp() {
 
   const initialClaimed = hasClaimedCouponSync();
   const [showCoupon, setShowCoupon] = useState(!initialClaimed);
-  const [couponStep, setCouponStep] = useState("select");
+  const [couponStep, setCouponStep] = useState<"select" | "online" | "offline">(
+    "select"
+  );
   const [deviceChecking, setDeviceChecking] = useState(!initialClaimed);
   const [showStoreLocator, setShowStoreLocator] = useState(false);
 
-  const handleCouponComplete = useCallback((code) => {
-    markCouponClaimed();
-    setShowCoupon(false);
-    if (code && webviewRef.current) {
-      const discountUrl = `${SITE_URL}discount/${encodeURIComponent(code)}?redirect=/`;
-      webviewRef.current.injectJavaScript(
-        `window.location.href = ${JSON.stringify(discountUrl)}; true;`,
-      );
-    }
-  }, []);
+  const handleCouponComplete = useCallback(
+    (code?: string) => {
+      markCouponClaimed();
+      setShowCoupon(false);
+      if (code && webviewRef.current) {
+        const discountUrl = `${SITE_URL}discount/${encodeURIComponent(code)}?redirect=/`;
+        webviewRef.current.injectJavaScript(
+          `window.location.href = ${JSON.stringify(discountUrl)}; true;`
+        );
+      }
+    },
+    []
+  );
 
   const handleStoreLocatorOpen = useCallback(() => {
     setShowStoreLocator(true);
@@ -180,7 +194,7 @@ function NativeApp() {
         const deviceId = await getDeviceId();
         const response = await fetch(
           `${BACKEND_API_URL}/user-devices/device/${encodeURIComponent(deviceId)}`,
-          { signal: controller.signal },
+          { signal: controller.signal }
         );
         const json = await response.json();
 
@@ -194,7 +208,7 @@ function NativeApp() {
           markCouponClaimed();
           setShowCoupon(false);
         }
-      } catch (err) {
+      } catch {
         // On network/API/timeout error, default to showing the coupon screen (fail-safe)
         if (!cancelled) {
           setShowCoupon(true);
@@ -279,14 +293,16 @@ function NativeApp() {
   }, [progress, barOpacity]);
 
   const onLoadProgress = useCallback(
-    ({ nativeEvent }) => {
+    // WebView's onLoadProgress prop type is an intersection of incompatible
+    // event types (SyntheticEvent & WebViewNativeProgressEvent), so we use any here.
+    (event: any) => {
       Animated.timing(progress, {
-        toValue: nativeEvent.progress,
+        toValue: event.progress,
         duration: 120,
         useNativeDriver: true,
       }).start();
     },
-    [progress],
+    [progress]
   );
 
   const onLoadEnd = useCallback(() => {
@@ -318,23 +334,27 @@ function NativeApp() {
   }, [hideSplash]);
 
   const onHttpError = useCallback(
-    ({ nativeEvent }) => {
+    // WebView's onHttpError prop type has the same intersection issue.
+    (event: any) => {
       // Only treat 5xx responses on the main storefront as a load failure;
       // ignore sub-resource 404s (images, analytics, etc.).
       if (
-        nativeEvent?.statusCode >= 500 &&
-        typeof nativeEvent?.url === "string" &&
-        nativeEvent.url.startsWith(SITE_URL)
+        event.statusCode >= 500 &&
+        typeof event.url === "string" &&
+        event.url.startsWith(SITE_URL)
       ) {
         onError();
       }
     },
-    [onError],
+    [onError]
   );
 
-  const onNavigationStateChange = useCallback((navState) => {
-    setCanGoBack(navState.canGoBack);
-  }, []);
+  const onNavigationStateChange = useCallback(
+    (event: WebViewNavigation) => {
+      setCanGoBack(event.canGoBack);
+    },
+    []
+  );
 
   const handleRetry = useCallback(async () => {
     const state = await NetInfo.fetch();
@@ -348,19 +368,22 @@ function NativeApp() {
     }
   }, []);
 
-  const handleShouldStartLoad = useCallback((request) => {
-    const { url, isTopFrame } = request;
+  const handleShouldStartLoad = useCallback(
+    (event: ShouldStartLoadRequest) => {
+      const { url, isTopFrame } = event;
 
-    // Let iframes (embeds, payment widgets, etc.) load normally.
-    // `isTopFrame` is only provided on iOS; undefined passes through.
-    if (isTopFrame === false || url === "about:blank") return true;
+      // Let iframes (embeds, payment widgets, etc.) load normally.
+      // `isTopFrame` is only provided on iOS; undefined passes through.
+      if (isTopFrame === false || url === "about:blank") return true;
 
-    if (/^https?:\/\//i.test(url) && isAllowedUrl(url)) return true;
+      if (/^https?:\/\//i.test(url) && isAllowedUrl(url)) return true;
 
-    // External links, tel:, mailto:, intent:, etc. -> hand off to the OS
-    Linking.openURL(url).catch(() => {});
-    return false;
-  }, []);
+      // External links, tel:, mailto:, intent:, etc. -> hand off to the OS
+      Linking.openURL(url).catch(() => {});
+      return false;
+    },
+    []
+  );
 
   const showOffline = isOffline || hasError;
 
@@ -368,19 +391,14 @@ function NativeApp() {
     <SafeAreaProvider>
       <SafeAreaView
         style={[
-          styles.safeArea,
-          showCoupon && couponStep === "select" && styles.couponDarkSafeArea,
+          coreStyles.safeArea,
+          showCoupon && couponStep === "select" && couponStyles.darkSafeArea,
         ]}
         edges={["top", "bottom"]}
       >
         <StatusBar
-          style={showCoupon && couponStep === "select" ? "light" : "dark"}
-          backgroundColor={
-            showCoupon
-              ? couponStep === "select"
-                ? "#2e231c"
-                : "#fbf8f5"
-              : "#ffffff"
+          style={
+            showCoupon && couponStep === "select" ? "light" : "dark"
           }
         />
 
@@ -406,9 +424,9 @@ function NativeApp() {
         {/* Keep the WebView mounted so page state and history survive
             going offline; the offline screen simply covers it. */}
         <WebView
-          ref={webviewRef}
+          ref={webviewRef as any}
           source={WEBVIEW_SOURCE}
-          style={styles.webview}
+          style={coreStyles.webview}
           onLoadStart={onLoadStart}
           onLoadProgress={onLoadProgress}
           onLoadEnd={onLoadEnd}
@@ -444,7 +462,7 @@ function NativeApp() {
 
         {loading && !showOffline && !showCoupon && (
           <View
-            style={[StyleSheet.absoluteFill, styles.loaderOverlay]}
+            style={[StyleSheet.absoluteFill, coreStyles.loaderOverlay]}
             pointerEvents="none"
           >
             <ActivityIndicator size="large" color="#111111" />
@@ -455,7 +473,7 @@ function NativeApp() {
           <View
             style={[
               StyleSheet.absoluteFill,
-              styles.loaderOverlay,
+              coreStyles.loaderOverlay,
               { zIndex: 25 },
             ]}
           >
