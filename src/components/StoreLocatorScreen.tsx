@@ -1,11 +1,20 @@
-import React, { useCallback, useMemo, useState, useEffect } from "react";
-import { View, Text, ScrollView } from "react-native";
-import { Platform } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  Platform,
+  ActivityIndicator,
+} from "react-native";
 import { StatusBar as RNStatusBar } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { storeLocatorStyles } from "../styles";
-import { STORES } from "../constants/stores";
+import type { Store } from "../constants/stores";
+import {
+  fetchStoreLocations,
+  type StoreLocationsParams,
+} from "../services/storeService";
 import {
   StoreHeader,
   StoreSearchBar,
@@ -17,11 +26,12 @@ import {
  * Store Locator Screen - thin coordinator.
  *
  * Opened from the coupon screen when the user taps "*On Selected Stores Only".
- * Displays all Octave stores (from store list.xlsx) where the coupon can be
+ * Displays Octave stores fetched from the backend API where the coupon can be
  * redeemed, with a search that filters by city, state, and address, plus
  * pagination.
  *
- * State and filtering logic live here; presentational pieces are delegated to
+ * The backend handles filtering (status, model, city, search) and pagination
+ * (page, limit). This component orchestrates state and delegates UI to
  * sub-components (StoreHeader, StoreSearchBar, StoreListItem, StorePagination).
  */
 const PAGE_SIZE = 15;
@@ -34,7 +44,12 @@ export function StoreLocatorScreen({ onClose }: { onClose: () => void }) {
       : 0;
 
   const [query, setQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [page, setPage] = useState<number>(1);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [total, setTotal] = useState<number>(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const handleClose = useCallback(() => {
     if (onClose) {
@@ -42,55 +57,92 @@ export function StoreLocatorScreen({ onClose }: { onClose: () => void }) {
     }
   }, [onClose]);
 
-  // Filter stores by city, state, or address (case-insensitive)
-  const filteredStores = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return STORES;
-    return STORES.filter(
-      (store) =>
-        (store.city || "").toLowerCase().includes(q) ||
-        (store.state || "").toLowerCase().includes(q) ||
-        (store.address || "").toLowerCase().includes(q) ||
-        (store.name || "").toLowerCase().includes(q)
-    );
+  const fetchStores = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    const params: StoreLocationsParams = {
+      page,
+      limit: PAGE_SIZE,
+      status: "active",
+      model: "COCO",
+      search: query.trim() || undefined,
+    };
+
+    try {
+      const response = await fetchStoreLocations(params);
+      // Defensive defaults in case backend returns missing/undefined fields
+      setStores(response.stores || []);
+      setTotalPages(response.totalPages || 1);
+      setTotal(response.total || 0);
+    } catch (err) {
+      console.error("Failed to load stores:", err);
+      const detail = err instanceof Error ? err.message : String(err);
+      setError(`Failed to load stores (${detail}). Please try again.`);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, query]);
+
+  // Reset to page 1 whenever the search query changes
+  useEffect(() => {
+    setPage(1);
   }, [query]);
 
-  // Reset to page 1 whenever the search results change
+  // Fetch stores whenever page or query changes
   useEffect(() => {
-    setCurrentPage(1);
-  }, [filteredStores.length]);
-
-  const totalPages = Math.ceil(filteredStores.length / PAGE_SIZE) || 1;
-  // Clamp currentPage within valid range
-  const safePage = Math.max(1, Math.min(currentPage, totalPages));
-  const startIndex = (safePage - 1) * PAGE_SIZE;
-  const paginatedStores = filteredStores.slice(startIndex, startIndex + PAGE_SIZE);
-
-  // Keep state in sync with clamped safePage (only when different to avoid loops)
-  useEffect(() => {
-    if (currentPage !== safePage) {
-      setCurrentPage(safePage);
-    }
-  }, [currentPage, safePage]);
+    fetchStores();
+  }, [fetchStores]);
 
   const handleSearchChange = useCallback((text: string) => {
     setQuery(text);
   }, []);
 
-  const goToPage = useCallback((page: number) => {
-    const p = Math.max(1, Math.min(page, totalPages));
-    setCurrentPage(p);
+  const handlePrev = useCallback(() => {
+    setPage((p) => Math.max(1, p - 1));
+  }, []);
+
+  const handleNext = useCallback(() => {
+    setPage((p) => Math.min(totalPages, p + 1));
   }, [totalPages]);
 
-  const handlePrev = useCallback(() => goToPage(safePage - 1), [
-    goToPage,
-    safePage,
-  ]);
-  const handleNext = useCallback(() => goToPage(safePage + 1), [
-    goToPage,
-    safePage,
-  ]);
+  // Loading state
+  if (loading) {
+    return (
+      <View
+        style={[
+          storeLocatorStyles.container,
+          { paddingTop: androidTopOffset },
+        ]}
+      >
+        <StoreHeader onClose={handleClose} />
+        <StoreSearchBar query={query} onChangeText={handleSearchChange} />
+        <View style={storeLocatorStyles.list}>
+          <ActivityIndicator size="large" color="#111111" />
+        </View>
+      </View>
+    );
+  }
 
+  // Error state
+  if (error) {
+    return (
+      <View
+        style={[
+          storeLocatorStyles.container,
+          { paddingTop: androidTopOffset },
+        ]}
+      >
+        <StoreHeader onClose={handleClose} />
+        <StoreSearchBar query={query} onChangeText={handleSearchChange} />
+        <View style={storeLocatorStyles.empty}>
+          <Text style={storeLocatorStyles.emptyText}>{error}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Success state
   return (
     <View
       style={[
@@ -107,9 +159,7 @@ export function StoreLocatorScreen({ onClose }: { onClose: () => void }) {
       {/* Results count */}
       <View style={storeLocatorStyles.countContainer}>
         <Text style={storeLocatorStyles.countText}>
-          {filteredStores.length} store{
-            filteredStores.length !== 1 ? "s" : ""
-          } found
+          {total || 0} store{(total || 0) !== 1 ? "s" : ""} found
         </Text>
       </View>
 
@@ -119,22 +169,25 @@ export function StoreLocatorScreen({ onClose }: { onClose: () => void }) {
         contentContainerStyle={storeLocatorStyles.list}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {paginatedStores.length === 0 ? (
+        {stores.length === 0 ? (
           <View style={storeLocatorStyles.empty}>
             <Text style={storeLocatorStyles.emptyText}>
               No stores match your search
             </Text>
           </View>
         ) : (
-          paginatedStores.map((store) => (
-            <StoreListItem key={"store-" + store.srNo} store={store} />
+          stores.map((store) => (
+            <StoreListItem
+              key={"store-" + (store.id ?? store.srNo)}
+              store={store}
+            />
           ))
         )}
       </ScrollView>
 
       {/* Pagination controls */}
       <StorePagination
-        currentPage={safePage}
+        currentPage={page}
         totalPages={totalPages}
         onPrev={handlePrev}
         onNext={handleNext}

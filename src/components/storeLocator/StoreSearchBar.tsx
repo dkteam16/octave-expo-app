@@ -1,5 +1,6 @@
-import { View, Text, TextInput } from "react-native";
+import { View, TextInput } from "react-native";
 import { storeLocatorStyles } from "../../styles";
+import { SearchIcon } from "./SearchIcon";
 
 /**
  * Search bar for the store locator.
@@ -14,7 +15,9 @@ export function StoreSearchBar({
 }) {
   return (
     <View style={storeLocatorStyles.searchContainer}>
-      <Text style={storeLocatorStyles.searchIcon}>🔍</Text>
+      <View style={storeLocatorStyles.searchIcon}>
+        <SearchIcon />
+      </View>
       <TextInput
         style={storeLocatorStyles.searchInput}
         placeholder="Enter city, state or address"

@@ -251,6 +251,10 @@ function NativeApp() {
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (showStoreLocator) {
+        setShowStoreLocator(false);
+        return true;
+      }
       if (showCoupon) {
         return false;
       }
@@ -261,7 +265,7 @@ function NativeApp() {
       return false;
     });
     return () => sub.remove();
-  }, [canGoBack, showCoupon]);
+  }, [canGoBack, showCoupon, showStoreLocator]);
 
   // Connectivity
   useEffect(() => {
