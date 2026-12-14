@@ -7,10 +7,10 @@ const DEVICE_ID_KEY = "octave_device_id";
 const DEVICE_ID_FILE = "octave_device_id.txt";
 const COUPON_CLAIMED_FILE = "octave_coupon_claimed.txt";
 
-let inMemoryDeviceId = null;
-let inMemoryCouponClaimed = null;
+let inMemoryDeviceId: string | null = null;
+let inMemoryCouponClaimed: boolean | null = null;
 
-export function hasClaimedCouponSync() {
+export function hasClaimedCouponSync(): boolean {
   if (inMemoryCouponClaimed !== null) return inMemoryCouponClaimed;
 
   try {
@@ -22,11 +22,11 @@ export function hasClaimedCouponSync() {
   }
 }
 
-export async function hasClaimedCoupon() {
+export async function hasClaimedCoupon(): Promise<boolean> {
   return hasClaimedCouponSync();
 }
 
-export function markCouponClaimed() {
+export function markCouponClaimed(): void {
   inMemoryCouponClaimed = true;
   try {
     const file = new File(Paths.document, COUPON_CLAIMED_FILE);
@@ -36,13 +36,13 @@ export function markCouponClaimed() {
   }
 }
 
-export async function getDeviceId() {
+export async function getDeviceId(): Promise<string> {
   if (inMemoryDeviceId) return inMemoryDeviceId;
 
   // 1. Android: ANDROID_ID persists across app uninstall/reinstall (per signing key)
   if (Platform.OS === "android") {
     try {
-      const androidId = Application.getAndroidId();
+      const androidId: string | null = Application.getAndroidId();
       if (androidId) {
         inMemoryDeviceId = `octave_android_${androidId}`;
         return inMemoryDeviceId;
@@ -55,13 +55,15 @@ export async function getDeviceId() {
   // 2. iOS (and fallback): Keychain via SecureStore survives app uninstall/reinstall
   if (Platform.OS === "ios") {
     try {
-      const storedKeychainId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+      const storedKeychainId: string | null = await SecureStore.getItemAsync(
+        DEVICE_ID_KEY
+      );
       if (storedKeychainId) {
         inMemoryDeviceId = storedKeychainId;
         return inMemoryDeviceId;
       }
 
-      const vendorId = await Application.getIosIdForVendorAsync().catch(() => null);
+      const vendorId: string | null = await Application.getIosIdForVendorAsync().catch(() => null);
       const generated = vendorId
         ? `octave_ios_${vendorId}`
         : `octave_ios_${Math.random().toString(36).substring(2, 12)}`;
