@@ -34,7 +34,9 @@ import {
   OfflineScreen,
   CouponScreen,
   StoreLocatorScreen,
+  UpdateModal,
 } from "./src/components";
+import { checkAppUpdate, type AppUpdateInfo } from "./src/services";
 import { coreStyles, couponStyles } from "./src/styles";
 
 // Runs once per page, only touches videos it hasn't processed yet, and only
@@ -157,6 +159,8 @@ function NativeApp() {
   );
   const [deviceChecking, setDeviceChecking] = useState(!initialClaimed);
   const [showStoreLocator, setShowStoreLocator] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
 
   const handleCouponComplete = useCallback(
     (code?: string) => {
@@ -246,6 +250,20 @@ function NativeApp() {
     // Ensure splash screen is hidden on launch so CouponScreen or OfflineScreen is visible
     hideSplash();
   }, [hideSplash]);
+
+  // Check for available app updates on launch
+  useEffect(() => {
+    let cancelled = false;
+    checkAppUpdate().then((info) => {
+      if (!cancelled && info) {
+        setUpdateInfo(info);
+        setShowUpdateModal(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Android hardware back button
   useEffect(() => {
@@ -525,6 +543,12 @@ function NativeApp() {
             <OfflineScreen onRetry={handleRetry} />
           </View>
         )}
+
+        <UpdateModal
+          visible={showUpdateModal}
+          updateInfo={updateInfo}
+          onDismiss={() => setShowUpdateModal(false)}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   );

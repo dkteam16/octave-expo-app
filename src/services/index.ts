@@ -12,3 +12,9 @@ export {
   type StoreLocationsResponse,
   type StoreLocationsParams,
 } from "./storeService";
+export {
+  checkAppUpdate,
+  compareVersions,
+  getCurrentAppVersion,
+  type AppUpdateInfo,
+} from "./versionService";
